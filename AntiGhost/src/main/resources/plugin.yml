@@ -1,0 +1,4 @@
+name: AntiGhost
+version: '1.0'
+main: me.antighost.AntiGhost
+api-version: '1.21'
