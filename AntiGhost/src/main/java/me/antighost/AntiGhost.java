@@ -2,8 +2,6 @@ package me.antighost;
 
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.damage.DamageSource;
-import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -21,42 +19,16 @@ public final class AntiGhost extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(this, this);
     }
 
-    private final java.util.Set<java.util.UUID> waiting = new java.util.HashSet<>();
-    private final java.util.Set<java.util.UUID> finishing = new java.util.HashSet<>();
-
-    // Late totem swap: hold a lethal hit for a moment (based on ping)
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onLethal(EntityDamageEvent e) {
-        if (!(e.getEntity() instanceof Player p) || finishing.contains(p.getUniqueId())) return;
-        if (waiting.contains(p.getUniqueId())) {
-            e.setCancelled(true);
-            return;
-        }
-        if (e.getCause() == EntityDamageEvent.DamageCause.VOID
-                || e.getCause() == EntityDamageEvent.DamageCause.KILL) return;
-        if (e.getFinalDamage() < p.getHealth()) return;
-        if (isTotem(p.getInventory().getItemInMainHand()) || isTotem(p.getInventory().getItemInOffHand())) return;
-        if (!p.getInventory().contains(Material.TOTEM_OF_UNDYING)) return;
-
-        e.setCancelled(true);
-        waiting.add(p.getUniqueId());
-        DamageSource source = e.getDamageSource();
-        long ticks = Math.max(2, Math.min(5, p.getPing() / 50 + 1));
-        getServer().getScheduler().runTaskLater(this, () -> {
-            waiting.remove(p.getUniqueId());
-            if (!p.isOnline() || p.isDead()) return;
-            finishing.add(p.getUniqueId());
-            p.setNoDamageTicks(0);
-            p.damage(1000, source); // a totem in hand saves them here
-            finishing.remove(p.getUniqueId());
-        }, ticks);
-    }
-
-    // Quitting while a hit is held must not dodge the death
-    @EventHandler
-    public void onQuit(org.bukkit.event.player.PlayerQuitEvent e) {
-        Player p = e.getPlayer();
-        if (waiting.remove(p.getUniqueId())) p.setHealth(0);
+    // No totem in hand: use one from the inventory
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onNoTotem(EntityResurrectEvent e) {
+        if (!(e.getEntity() instanceof Player p) || !e.isCancelled() || e.getHand() != null) return;
+        int slot = p.getInventory().first(Material.TOTEM_OF_UNDYING);
+        if (slot < 0) return;
+        org.bukkit.inventory.ItemStack totem = p.getInventory().getItem(slot);
+        totem.setAmount(totem.getAmount() - 1);
+        e.setCancelled(false);
+        syncInventory(p);
     }
 
     // Ghost totem: resend the inventory after a totem pops
