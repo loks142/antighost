@@ -41,7 +41,7 @@ public final class AntiGhost extends JavaPlugin implements Listener {
         e.setCancelled(true);
         waiting.add(p.getUniqueId());
         DamageSource source = e.getDamageSource();
-        long ticks = Math.max(3, Math.min(7, p.getPing() / 50 + 3));
+        long ticks = Math.max(2, Math.min(5, p.getPing() / 50 + 2));
         getServer().getScheduler().runTaskLater(this, () -> {
             waiting.remove(p.getUniqueId());
             if (!p.isOnline() || p.isDead()) return;
